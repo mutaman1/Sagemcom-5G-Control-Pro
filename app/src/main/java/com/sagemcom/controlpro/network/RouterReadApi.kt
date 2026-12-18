@@ -23,7 +23,14 @@ class RouterReadApi(
     private val client = OkHttpClient.Builder()
         .cookieJar(object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                synchronized(cookieStore) { cookieStore[url.host] = cookies }
+                synchronized(cookieStore) {
+                    val current = cookieStore[url.host].orEmpty().toMutableList()
+                    for (cookie in cookies) {
+                        current.removeAll { it.name == cookie.name && it.matches(url) }
+                        if (cookie.expiresAt > System.currentTimeMillis()) current.add(cookie)
+                    }
+                    cookieStore[url.host] = current.filter { it.expiresAt > System.currentTimeMillis() }
+                }
             }
 
             override fun loadForRequest(url: HttpUrl): List<Cookie> =
@@ -57,6 +64,10 @@ class RouterReadApi(
         }
     }
 
+    suspend fun checkAuthentication(): List<RouterReadResult> {
+        return listOf(read("/api/v1/authenticated"), read("/api/v1/get_user"))
+    }
+
     suspend fun readDashboard(): List<RouterReadResult> {
         val endpoints = listOf(
             "/api/v1/cellular/network_type",
@@ -73,4 +84,13 @@ class RouterReadApi(
     fun clearSession() {
         synchronized(cookieStore) { cookieStore.clear() }
     }
+
+    fun hasSessionCookies(): Boolean =
+        synchronized(cookieStore) {
+            cookieStore.values.flatten().any {
+                (it.name.equals("session", true) || it.name.equals("auth", true) ||
+                    it.name.equals("sid", true) || it.name.equals("sessionid", true)) &&
+                    it.expiresAt > System.currentTimeMillis()
+            }
+        }
 }
