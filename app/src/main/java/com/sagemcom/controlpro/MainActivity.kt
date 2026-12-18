@@ -225,7 +225,8 @@ private fun SettingsPage() {
                 Text("عنوان الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("192.168.1.1", color = Muted, fontSize = 13.sp)
             }
-        }\n        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("حالة التطوير", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("القراءة من واجهات API قيد الاختبار. لا يتم تخزين كلمة المرور أو عرضها.", color = Muted, fontSize = 13.sp)
