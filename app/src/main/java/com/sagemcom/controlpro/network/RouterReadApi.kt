@@ -138,6 +138,12 @@ class RouterReadApi(
         return listOf(read("/api/v1/authenticated"), read("/api/v1/get_user"))
     }
 
+    suspend fun readDns(): List<RouterReadResult> = listOf(
+        read("/api/v1/dns"),
+        read("/api/v1/dns/ipv4"),
+        read("/api/v1/dns/ipv6")
+    )
+
     suspend fun readDashboard(): List<RouterReadResult> {
         val endpoints = listOf(
             "/api/v1/cellular/network_type",
