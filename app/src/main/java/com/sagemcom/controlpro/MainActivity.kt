@@ -60,6 +60,7 @@ private fun ControlProApp() {
     var loginPassword by remember { mutableStateOf("") }
     var loginBusy by remember { mutableStateOf(false) }
     var loginResult by remember { mutableStateOf<RouterReadResult?>(null) }
+    var authStatus by remember { mutableStateOf("لم يتم التحقق من الجلسة") }
     var dnsReading by remember { mutableStateOf(false) }
     var dnsReadings by remember { mutableStateOf<List<RouterReadResult>>(emptyList()) }
 
@@ -90,15 +91,20 @@ private fun ControlProApp() {
                             onPasswordChange = { loginPassword = it },
                             loginBusy = loginBusy,
                             loginResult = loginResult,
+                            authStatus = authStatus,
                             onLogin = {
                                 scope.launch {
                                     loginBusy = true
                                     loginResult = readApi.login(loginName, loginPassword)
-                                    loginBusy = false
                                     if (loginResult?.httpCode in 200..299) {
+                                        authStatus = "جارٍ التحقق من جلسة الراوتر…"
                                         val auth = readApi.checkAuthentication()
-                                        loginResult = auth.firstOrNull()
+                                        val check = auth.firstOrNull()
+                                        authStatus = if (check == null) "لم تصل استجابة التحقق" else "استجابة المصادقة: HTTP ${check.httpCode ?: "—"}${check.body?.let { " • ${it.take(180)}" } ?: ""}"
+                                    } else {
+                                        authStatus = loginResult?.error ?: "تعذر تسجيل الدخول"
                                     }
+                                    loginBusy = false
                                 }
                             }
                         )
@@ -172,7 +178,7 @@ private fun HomePage(
     probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit, onOpen: (String) -> Unit,
     username: String, password: String, onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit, loginBusy: Boolean,
-    loginResult: RouterReadResult?, onLogin: () -> Unit
+    loginResult: RouterReadResult?, authStatus: String, onLogin: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -205,7 +211,7 @@ private fun HomePage(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("حالة الجلسة", color = Muted, fontSize = 11.sp)
-                                Text("غير مسجل الدخول", color = Color(0xFFFFC477), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(authStatus.take(46), color = if (authStatus.startsWith("استجابة المصادقة: HTTP 200")) Accent else Color(0xFFFFC477), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(Modifier.height(17.dp))
@@ -259,6 +265,9 @@ private fun HomePage(
         }
         item {
             FeatureTile(Icons.Default.Devices, "الأجهزة المتصلة", "عرض الأجهزة الموجودة في شبكة الراوتر", "عرض الأجهزة") { onOpen("devices") }
+        }
+        item {
+            FeatureTile(Icons.Default.NetworkCheck, "إعدادات DNS", "قراءة إعدادات DNS لـ IPv4 وIPv6", "عرض DNS") { onOpen("dns") }
         }
         item {
             FeatureTile(Icons.Default.Settings, "إعدادات التطبيق", "عنوان الراوتر ومعلومات الاتصال", "فتح الإعدادات") { onOpen("settings") }
