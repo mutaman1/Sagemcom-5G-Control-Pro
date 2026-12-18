@@ -142,7 +142,7 @@ private fun ControlProApp() {
                                         authStatus = "جارٍ التحقق من جلسة الراوتر…"
                                         val auth = readApi.checkAuthentication()
                                         val check = auth.firstOrNull()
-                                        authStatus = authenticationMessage(check)"
+                                        authStatus = authenticationMessage(check)
                                     } else {
                                         authStatus = loginResult?.error ?: "تعذر تسجيل الدخول"
                                     }
