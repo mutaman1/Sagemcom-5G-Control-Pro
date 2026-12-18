@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +57,10 @@ private fun ControlProApp() {
     var probe by remember { mutableStateOf<RouterProbe?>(null) }
     var reading by remember { mutableStateOf(false) }
     var readings by remember { mutableStateOf<List<RouterReadResult>>(emptyList()) }
+    var loginName by remember { mutableStateOf("admin") }
+    var loginPassword by remember { mutableStateOf("") }
+    var loginBusy by remember { mutableStateOf(false) }
+    var loginResult by remember { mutableStateOf<RouterReadResult?>(null) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Blue, background = Bg, surface = Panel)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -76,7 +81,24 @@ private fun ControlProApp() {
                         "home" -> HomePage(
                             probe = probe, probing = probing,
                             onProbe = { scope.launch { probing = true; probe = api.probe(); probing = false } },
-                            onOpen = { page = it }
+                            onOpen = { page = it },
+                            username = loginName,
+                            password = loginPassword,
+                            onUsernameChange = { loginName = it },
+                            onPasswordChange = { loginPassword = it },
+                            loginBusy = loginBusy,
+                            loginResult = loginResult,
+                            onLogin = {
+                                scope.launch {
+                                    loginBusy = true
+                                    loginResult = readApi.login(loginName, loginPassword)
+                                    loginBusy = false
+                                    if (loginResult?.httpCode in 200..299) {
+                                        val auth = readApi.checkAuthentication()
+                                        loginResult = auth.firstOrNull()
+                                    }
+                                }
+                            }
                         )
                         "network" -> DataPage(
                             title = "الشبكة والإشارة",
@@ -137,7 +159,12 @@ private fun Header(page: String) {
 }
 
 @Composable
-private fun HomePage(probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit, onOpen: (String) -> Unit) {
+private fun HomePage(
+    probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit, onOpen: (String) -> Unit,
+    username: String, password: String, onUsernameChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit, loginBusy: Boolean,
+    loginResult: RouterReadResult?, onLogin: () -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 24.dp),
@@ -190,6 +217,23 @@ private fun HomePage(probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit,
                                 fontSize = 11.sp
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("تسجيل الدخول إلى الراوتر", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("أدخل اسم المستخدم وكلمة مرور لوحة الراوتر المحلية.", color = Muted, fontSize = 11.sp)
+                    OutlinedTextField(value = username, onValueChange = onUsernameChange, modifier = Modifier.fillMaxWidth(), label = { Text("اسم المستخدم") }, singleLine = true)
+                    OutlinedTextField(value = password, onValueChange = onPasswordChange, modifier = Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    Button(onClick = onLogin, enabled = !loginBusy && username.isNotBlank() && password.isNotEmpty(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+                        if (loginBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("تسجيل الدخول")
+                    }
+                    loginResult?.let { result ->
+                        Text(result.error ?: "HTTP " + (result.httpCode ?: "—") + " • " + (result.body ?: "تم إرسال الطلب"), color = if (result.httpCode in 200..299) Accent else Color(0xFFFFB0A8), fontSize = 11.sp)
                     }
                 }
             }
