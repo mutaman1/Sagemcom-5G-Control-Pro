@@ -38,5 +38,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("commons-codec:commons-codec:1.17.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
