@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import com.sagemcom.controlpro.network.RouterApi
 import com.sagemcom.controlpro.network.RouterProbe
+import com.sagemcom.controlpro.network.RouterReadApi
+import com.sagemcom.controlpro.network.RouterReadResult
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +58,9 @@ class MainActivity : ComponentActivity() {
 private fun ControlProApp() {
     val api = remember { RouterApi() }
     val scope = rememberCoroutineScope()
+    val readApi = remember { RouterReadApi() }
+    var readings by remember { mutableStateOf<List<RouterReadResult>>(emptyList()) }
+    var reading by remember { mutableStateOf(false) }
     var probing by remember { mutableStateOf(false) }
     var probe by remember { mutableStateOf<RouterProbe?>(null) }
 
@@ -138,6 +143,51 @@ private fun ControlProApp() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("فحص الاتصال بالراوتر")
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151F30))
+                        ) {
+                            Column(Modifier.padding(18.dp)) {
+                                Text("قراءة بيانات الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "قراءة فقط: الإشارة، نوع الشبكة، حالة الشريحة، الجلسة والأجهزة. لا يتم تغيير أي إعداد.",
+                                    color = Color(0xFF9EACC2),
+                                    fontSize = 13.sp
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            reading = true
+                                            readings = readApi.readDashboard()
+                                            reading = false
+                                        }
+                                    },
+                                    enabled = !reading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (reading) CircularProgressIndicator()
+                                    else Text("قراءة المعلومات الآن")
+                                }
+                                readings.forEach { result ->
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        result.endpoint + " • " +
+                                            (result.httpCode?.let { "HTTP $it" } ?: (result.error ?: "تعذر الاتصال")),
+                                        color = if (result.httpCode == 200) Color(0xFF55D6BE) else Color(0xFFFFB36B),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    result.body?.let {
+                                        Text(it.take(1800), color = Color(0xFFB8C6D9), fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
