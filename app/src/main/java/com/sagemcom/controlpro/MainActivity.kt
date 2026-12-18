@@ -220,7 +220,12 @@ private fun DataPage(title: String, subtitle: String, reading: Boolean, readings
 private fun SettingsPage() {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("إعدادات التطبيق", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {\n            Column(Modifier.padding(16.dp)) {\n                Text("عنوان الراوتر", color = Color.White, fontWeight = FontWeight.Bold)\n                Text("192.168.1.1", color = Muted, fontSize = 13.sp)\n            }\n        }\n        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("عنوان الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("192.168.1.1", color = Muted, fontSize = 13.sp)
+            }
+        }\n        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("حالة التطوير", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("القراءة من واجهات API قيد الاختبار. لا يتم تخزين كلمة المرور أو عرضها.", color = Muted, fontSize = 13.sp)
