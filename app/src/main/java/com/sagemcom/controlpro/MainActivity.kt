@@ -110,8 +110,8 @@ private fun ControlProApp() {
                         )
                         "network" -> DataPage(
                             title = "الشبكة والإشارة",
-                            subtitle = "قراءة بيانات 4G و5G من واجهات الراوتر. يلزم تسجيل الدخول قبل قراءة البيانات المحمية.",
-                            reading = reading, readings = readings.filter { it.endpoint.contains("cellular") },
+                            subtitle = "قراءة بيانات 4G و5G وWi-Fi وحالة WAN من واجهات الراوتر. يلزم تسجيل الدخول قبل قراءة البيانات المحمية.",
+                            reading = reading, readings = readings.filter { it.endpoint.contains("cellular") || it.endpoint.contains("wireless") || it.endpoint.contains("/wan/") || it.endpoint.contains("/lan/") || it.endpoint.contains("network_parameters") },
                             onRead = { scope.launch { reading = true; readings = readApi.readDashboard(); reading = false } }
                         )
                         "dns" -> DataPage(
@@ -122,8 +122,8 @@ private fun ControlProApp() {
                         )
                         "devices" -> DataPage(
                             title = "الأجهزة المتصلة",
-                            subtitle = "قراءة الأجهزة التي يعرضها الراوتر. الحظر يتطلب جلسة مصادقة وصلاحية إدارة.",
-                            reading = reading, readings = readings.filter { it.endpoint.contains("hosts") },
+                            subtitle = "قراءة الأجهزة من قوائم Hosts وARP وDHCP. الحظر يتطلب جلسة مصادقة وصلاحية إدارة مؤكدة.",
+                            reading = reading, readings = readings.filter { it.endpoint.contains("hosts") || it.endpoint.contains("dhcp") },
                             onRead = { scope.launch { reading = true; readings = readApi.readDashboard(); reading = false } }
                         )
                         else -> SettingsPage()
@@ -211,7 +211,7 @@ private fun HomePage(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("حالة الجلسة", color = Muted, fontSize = 11.sp)
-                                Text(authStatus.take(46), color = if (authStatus.startsWith("استجابة المصادقة: HTTP 200")) Accent else Color(0xFFFFC477), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(authStatus.take(46), color = Color(0xFFFFC477), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(Modifier.height(17.dp))
