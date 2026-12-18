@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -31,10 +32,12 @@ import com.sagemcom.controlpro.network.RouterReadApi
 import com.sagemcom.controlpro.network.RouterReadResult
 import kotlinx.coroutines.launch
 
-private val Bg = Color(0xFF09111F)
-private val Panel = Color(0xFF142238)
-private val Accent = Color(0xFF55D6BE)
-private val Muted = Color(0xFF9EACC2)
+private val Bg = Color(0xFF07111F)
+private val Panel = Color(0xFF111F32)
+private val Panel2 = Color(0xFF172A40)
+private val Accent = Color(0xFF55E0C2)
+private val Blue = Color(0xFF6DA9FF)
+private val Muted = Color(0xFF9AABC1)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,12 +57,12 @@ private fun ControlProApp() {
     var reading by remember { mutableStateOf(false) }
     var readings by remember { mutableStateOf<List<RouterReadResult>>(emptyList()) }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Color(0xFF79A9FF), background = Bg, surface = Panel)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Blue, background = Bg, surface = Panel)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Scaffold(
                 containerColor = Bg,
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF101C2D), contentColor = Color.White) {
+                    NavigationBar(containerColor = Color(0xFF0D1A2B), contentColor = Color.White) {
                         NavItem("الرئيسية", Icons.Default.Router, page == "home") { page = "home" }
                         NavItem("الشبكة", Icons.Default.NetworkCheck, page == "network") { page = "network" }
                         NavItem("الأجهزة", Icons.Default.Devices, page == "devices") { page = "devices" }
@@ -68,26 +71,24 @@ private fun ControlProApp() {
                 }
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    Header(page) { page = "home" }
+                    Header(page)
                     when (page) {
                         "home" -> HomePage(
                             probe = probe, probing = probing,
-                            onProbe = {
-                                scope.launch { probing = true; probe = api.probe(); probing = false }
-                            },
+                            onProbe = { scope.launch { probing = true; probe = api.probe(); probing = false } },
                             onOpen = { page = it }
                         )
                         "network" -> DataPage(
                             title = "الشبكة والإشارة",
-                            subtitle = "قراءة بيانات 4G و5G من واجهات الراوتر. أوامر التغيير غير مفعّلة قبل التحقق منها.",
-                            reading = reading, readings = readings,
-                            onRead = { scope.launch { reading = true; readings = readApi.readDashboard().filter { it.endpoint.contains("cellular") }; reading = false } }
+                            subtitle = "قراءة بيانات 4G و5G من واجهات الراوتر. يلزم تسجيل الدخول قبل قراءة البيانات المحمية.",
+                            reading = reading, readings = readings.filter { it.endpoint.contains("cellular") },
+                            onRead = { scope.launch { reading = true; readings = readApi.readDashboard(); reading = false } }
                         )
                         "devices" -> DataPage(
                             title = "الأجهزة المتصلة",
-                            subtitle = "قراءة قائمة الأجهزة من الراوتر. الحظر وإدارة الوصول ستضاف بعد التحقق من صلاحيات API.",
+                            subtitle = "قراءة الأجهزة التي يعرضها الراوتر. الحظر يتطلب جلسة مصادقة وصلاحية إدارة.",
                             reading = reading, readings = readings.filter { it.endpoint.contains("hosts") },
-                            onRead = { scope.launch { reading = true; readings = readApi.readDashboard().filter { it.endpoint.contains("hosts") }; reading = false } }
+                            onRead = { scope.launch { reading = true; readings = readApi.readDashboard(); reading = false } }
                         )
                         else -> SettingsPage()
                     }
@@ -100,66 +101,127 @@ private fun ControlProApp() {
 @Composable
 private fun RowScope.NavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
+        selected = selected, onClick = onClick,
         icon = { Icon(icon, contentDescription = label) },
-        label = { Text(label, fontSize = 11.sp) },
+        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = Accent, selectedTextColor = Accent,
-            indicatorColor = Color(0xFF203A4A), unselectedIconColor = Muted, unselectedTextColor = Muted
+            indicatorColor = Color(0xFF1B3B4A), unselectedIconColor = Muted, unselectedTextColor = Muted
         )
     )
 }
 
 @Composable
-private fun Header(page: String, onBack: () -> Unit) {
-    val title = when(page) { "network" -> "الشبكة والإشارة"; "devices" -> "الأجهزة المتصلة"; "settings" -> "الإعدادات"; else -> "Sagemcom Control Pro" }
+private fun Header(page: String) {
+    val title = when (page) {
+        "network" -> "الشبكة والإشارة"
+        "devices" -> "إدارة الأجهزة"
+        "settings" -> "الإعدادات"
+        else -> "SAGEMCOM CONTROL PRO"
+    }
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF101C2D)).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().background(Color(0xFF0D1A2B)).padding(horizontal = 20.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Router, contentDescription = "شعار الراوتر", tint = Accent, modifier = Modifier.size(30.dp))
+        Surface(shape = RoundedCornerShape(13.dp), color = Color(0xFF17394A), modifier = Modifier.size(42.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Router, contentDescription = "Router", tint = Accent, modifier = Modifier.size(25.dp))
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("F@st 5866T • لوحة تحكم محلية", color = Muted, fontSize = 11.sp)
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+            Text("F@st 5866T  •  لوحة تحكم محلية", color = Muted, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
-private fun HomePage(
-    probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit, onOpen: (String) -> Unit
-) {
+private fun HomePage(probe: RouterProbe?, probing: Boolean, onProbe: () -> Unit, onOpen: (String) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("مرحباً بك", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("تحكم براوترك من مكان واحد", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("192.168.1.1  •  Sagemcom F@st 5866T", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = onProbe, enabled = !probing, modifier = Modifier.fillMaxWidth()) {
-                        if (probing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("فحص اتصال الراوتر")
-                    }
-                    probe?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it.message + (it.httpCode?.let { code -> " (HTTP $code)" } ?: ""), color = if(it.reachable) Accent else Color(0xFFFFA0A0))
+            Card(
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF173B4A), Color(0xFF13243A), Panel)))) {
+                    Column(Modifier.padding(21.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(color = Color(0xFF245B58), shape = RoundedCornerShape(50)) {
+                                Text("ROUTER MANAGER", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.Router, contentDescription = null, tint = Accent, modifier = Modifier.size(31.dp))
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text("تحكّم بشبكتك", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("إدارة راوتر Sagemcom من هاتفك", color = Color(0xFFB9C9D9), fontSize = 13.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("عنوان الراوتر", color = Muted, fontSize = 11.sp)
+                                Text("192.168.1.1", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("حالة الجلسة", color = Muted, fontSize = 11.sp)
+                                Text("غير مسجل الدخول", color = Color(0xFFFFC477), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(17.dp))
+                        Button(
+                            onClick = onProbe, enabled = !probing,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF06201E)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            if (probing) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF06201E))
+                            else Text("فحص اتصال الراوتر", fontWeight = FontWeight.Bold)
+                        }
+                        probe?.let {
+                            Spacer(Modifier.height(9.dp))
+                            Text(
+                                it.message + (it.httpCode?.let { code -> "  •  HTTP $code" } ?: ""),
+                                color = if (it.reachable) Accent else Color(0xFFFFA0A0),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             }
         }
-        item { Text("أقسام التحكم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-        item { FeatureTile(Icons.Default.NetworkCheck, "الشبكة والإشارة", "حالة 4G و5G وقوة الإشارة", "فتح تفاصيل الشبكة") { onOpen("network") } }
-        item { FeatureTile(Icons.Default.Devices, "الأجهزة المتصلة", "عرض الأجهزة التي يتعرف عليها الراوتر", "فتح قائمة الأجهزة") { onOpen("devices") } }
-        item { FeatureTile(Icons.Default.Settings, "الإعدادات", "إعدادات التطبيق والاتصال", "فتح الإعدادات") { onOpen("settings") } }
-        item { Text("ملاحظة: التغييرات الحساسة مثل قفل الترددات والحظر لن تُفعّل قبل التأكد من أوامر الراوتر.", color = Muted, fontSize = 12.sp) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("لوحة التحكم", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("الأقسام الرئيسية", color = Muted, fontSize = 11.sp)
+            }
+        }
+        item {
+            FeatureTile(Icons.Default.NetworkCheck, "الشبكة والإشارة", "معلومات اتصال 4G و5G وقوة الإشارة", "عرض البيانات") { onOpen("network") }
+        }
+        item {
+            FeatureTile(Icons.Default.Devices, "الأجهزة المتصلة", "عرض الأجهزة الموجودة في شبكة الراوتر", "عرض الأجهزة") { onOpen("devices") }
+        }
+        item {
+            FeatureTile(Icons.Default.Settings, "إعدادات التطبيق", "عنوان الراوتر ومعلومات الاتصال", "فتح الإعدادات") { onOpen("settings") }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.NetworkCheck, contentDescription = null, tint = Blue)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("التحكم المتقدم", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("قفل الترددات ودمجها وحظر الأجهزة ستظهر كأوامر فعلية بعد تثبيت المصادقة وصلاحيات API، ولن تُعرض كأزرار وهمية.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -167,21 +229,23 @@ private fun HomePage(
 private fun FeatureTile(icon: ImageVector, title: String, description: String, action: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(19.dp),
         colors = CardDefaults.cardColors(containerColor = Panel)
     ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF203A4A), modifier = Modifier.size(52.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = title, tint = Accent, modifier = Modifier.size(27.dp)) }
+        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1A3548), modifier = Modifier.size(49.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = title, tint = Accent, modifier = Modifier.size(25.dp))
+                }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(description, color = Muted, fontSize = 12.sp)
+                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(description, color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(5.dp))
-                Text(action, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(action, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            Text("‹", color = Accent, fontSize = 28.sp)
+            Text("‹", color = Accent, fontSize = 27.sp)
         }
     }
 }
@@ -193,23 +257,25 @@ private fun DataPage(title: String, subtitle: String, reading: Boolean, readings
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(18.dp)) {
                     Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(subtitle, color = Muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(7.dp))
+                    Text(subtitle, color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = onRead, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onRead, enabled = !reading, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
                         if (reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("تحديث البيانات")
                     }
                 }
             }
         }
-        if (readings.isEmpty()) item { Text("اضغط تحديث البيانات لقراءة المعلومات من الراوتر.", color = Muted, modifier = Modifier.padding(8.dp)) }
+        if (readings.isEmpty()) item {
+            Text("اضغط تحديث البيانات لطلب المعلومات من الراوتر.", color = Muted, modifier = Modifier.padding(8.dp))
+        }
         items(readings.size) { index ->
             val result = readings[index]
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(result.endpoint, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(result.endpoint, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(result.httpCode?.let { "HTTP $it" } ?: (result.error ?: "لا توجد استجابة"), color = Color.White, fontSize = 13.sp)
-                    result.body?.let { Text(it.take(2500), color = Muted, fontSize = 11.sp) }
+                    result.body?.let { Text(it.take(2200), color = Muted, fontSize = 10.sp) }
                 }
             }
         }
@@ -223,13 +289,19 @@ private fun SettingsPage() {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("عنوان الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("192.168.1.1", color = Muted, fontSize = 13.sp)
+                Text("http://192.168.1.1", color = Muted, fontSize = 13.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("حالة التطوير", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("القراءة من واجهات API قيد الاختبار. لا يتم تخزين كلمة المرور أو عرضها.", color = Muted, fontSize = 13.sp)
+                Text("الخصوصية والأمان", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("لا تُحفظ كلمة مرور الراوتر في المشروع أو GitHub. تُنفذ أوامر الإدارة بعد المصادقة والتحقق من الصلاحيات فقط.", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("الجهاز المستهدف", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Sagemcom F@st 5866T  •  Firmware SGJy100058", color = Muted, fontSize = 12.sp)
             }
         }
     }
