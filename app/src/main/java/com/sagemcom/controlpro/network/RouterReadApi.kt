@@ -129,12 +129,34 @@ class RouterReadApi(
                     .post(loginBody)
                     .header("Accept", "application/json, text/plain, */*")
                     .build()
-                client.newCall(loginRequest).execute().use { response ->
-                    val body = response.body?.string()
-                    RouterReadResult("/api/v1/login", response.code, body?.take(3000),
-                        if (response.code == 429) "الراوتر قيّد محاولات الدخول. لا تعاود المحاولة الآن."
-                        else if (response.code !in 200..299) "فشل تسجيل الدخول؛ تحقق من بيانات الحساب واستجابة الراوتر."
-                        else null)
+                val calculatedResponse = client.newCall(loginRequest).execute()
+                val calculatedCode = calculatedResponse.code
+                val calculatedBody = calculatedResponse.body?.string().orEmpty()
+                calculatedResponse.close()
+
+                if (calculatedCode in 200..299) {
+                    RouterReadResult("/api/v1/login", calculatedCode, calculatedBody.take(3000))
+                } else if (calculatedCode == 429) {
+                    RouterReadResult("/api/v1/login", calculatedCode, calculatedBody.take(3000),
+                        "الراوتر قيّد محاولات الدخول. لا تعاود المحاولة الآن.")
+                } else {
+                    // Match the router UI fallback after a rejected challenge login.
+                    val directBody = FormBody.Builder()
+                        .add("login", username)
+                        .add("password", password)
+                        .build()
+                    val directRequest = Request.Builder()
+                        .url(baseUrl.trimEnd('/') + "/api/v1/login")
+                        .post(directBody)
+                        .header("Accept", "text/plain, */*")
+                        .build()
+                    client.newCall(directRequest).execute().use { directResponse ->
+                        val directText = directResponse.body?.string().orEmpty()
+                        RouterReadResult("/api/v1/login", directResponse.code, directText.take(3000),
+                            if (directResponse.code == 429) "الراوتر قيّد محاولات الدخول. انتظر قبل المحاولة التالية."
+                            else if (directResponse.code !in 200..299) "فشل تسجيل الدخول بالطريقة المحسوبة والاحتياطية."
+                            else null)
+                    }
                 }
             } catch (e: Exception) {
                 RouterReadResult("/api/v1/login", null, null, e.message ?: "Login error")
