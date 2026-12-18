@@ -31,6 +31,9 @@ import com.sagemcom.controlpro.network.RouterProbe
 import com.sagemcom.controlpro.network.RouterReadApi
 import com.sagemcom.controlpro.network.RouterReadResult
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 
 private val Bg = Color(0xFF07111F)
 private val Panel = Color(0xFF111F32)
@@ -38,6 +41,45 @@ private val Panel2 = Color(0xFF172A40)
 private val Accent = Color(0xFF55E0C2)
 private val Blue = Color(0xFF6DA9FF)
 private val Muted = Color(0xFF9AABC1)
+
+private fun prettyJson(raw: String): String = runCatching {
+    when (val value = JSONTokener(raw).nextValue()) {
+        is JSONObject -> value.toString(2)
+        is JSONArray -> value.toString(2)
+        else -> raw
+    }
+}.getOrDefault(raw)
+
+private fun findAuthFlag(value: Any?): Boolean? = when (value) {
+    is JSONObject -> {
+        val keys = listOf("authenticated", "is_authenticated", "isAuthenticated", "logged_in", "loggedIn")
+        val direct = keys.firstNotNullOfOrNull { key ->
+            if (!value.has(key) || value.isNull(key)) null else when (val v = value.opt(key)) {
+                is Boolean -> v
+                is Number -> v.toInt() != 0
+                is String -> when (v.lowercase()) {
+                    "true", "1", "yes", "authenticated" -> true
+                    "false", "0", "no", "unauthenticated" -> false
+                    else -> null
+                }
+                else -> null
+            }
+        }
+        direct ?: value.keys().asSequence().mapNotNull { key -> findAuthFlag(value.opt(key)) }.firstOrNull()
+    }
+    is JSONArray -> (0 until value.length()).asSequence().mapNotNull { findAuthFlag(value.opt(it)) }.firstOrNull()
+    else -> null
+}
+
+private fun authenticationMessage(result: RouterReadResult?): String {
+    if (result == null) return "لم تصل استجابة التحقق"
+    val flag = result.body?.let { runCatching { findAuthFlag(JSONTokener(it).nextValue()) }.getOrNull() }
+    return when (flag) {
+        true -> "تم تأكيد المصادقة من الراوتر"
+        false -> "الراوتر لا يؤكد وجود جلسة مصادقة"
+        null -> "نتيجة المصادقة غير حاسمة • HTTP ${result.httpCode ?: "—"}"
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +142,7 @@ private fun ControlProApp() {
                                         authStatus = "جارٍ التحقق من جلسة الراوتر…"
                                         val auth = readApi.checkAuthentication()
                                         val check = auth.firstOrNull()
-                                        authStatus = if (check == null) "لم تصل استجابة التحقق" else "استجابة المصادقة: HTTP ${check.httpCode ?: "—"}${check.body?.let { " • ${it.take(180)}" } ?: ""}"
+                                        authStatus = authenticationMessage(check)"
                                     } else {
                                         authStatus = loginResult?.error ?: "تعذر تسجيل الدخول"
                                     }
@@ -211,7 +253,7 @@ private fun HomePage(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("حالة الجلسة", color = Muted, fontSize = 11.sp)
-                                Text(authStatus.take(46), color = Color(0xFFFFC477), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(authStatus.take(46), color = if (authStatus == "تم تأكيد المصادقة من الراوتر") Accent else Color(0xFFFFC477), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(Modifier.height(17.dp))
@@ -337,7 +379,7 @@ private fun DataPage(title: String, subtitle: String, reading: Boolean, readings
                 Column(Modifier.padding(14.dp)) {
                     Text(result.endpoint, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(result.httpCode?.let { "HTTP $it" } ?: (result.error ?: "لا توجد استجابة"), color = Color.White, fontSize = 13.sp)
-                    result.body?.let { Text(it.take(2200), color = Muted, fontSize = 10.sp) }
+                    result.body?.let { Text(prettyJson(it).take(5000), color = Muted, fontSize = 10.sp) }
                 }
             }
         }
