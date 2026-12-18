@@ -107,8 +107,15 @@ class RouterReadApi(
                     ?: return@withContext RouterReadResult("/api/v1/login-params", paramsCode, paramsText.take(2000), "لم تصل cookie باسم salt")
                 val nonce = cookieValue("nonce")
                     ?: return@withContext RouterReadResult("/api/v1/login-params", paramsCode, paramsText.take(2000), "لم تصل cookie باسم nonce")
-                val crypt = Sha2Crypt.sha512Crypt(password.toByteArray(Charsets.UTF_8), salt)
-                val passwordPart = if (crypt.length >= 3) crypt.substring(3) else crypt
+                // The router sends the SHA-512 crypt salt as a raw cookie value.
+                // Apache Commons Codec expects the modular-crypt form: $6$<salt>$.
+                val normalizedSalt = if (salt.startsWith("$" + "6$")) salt else "$" + "6$" + salt + "$"
+                require(salt.matches(Regex("[./0-9A-Za-z]{1,16}"))) {
+                    "Invalid raw SHA-512 salt received from router"
+                }
+                val crypt = Sha2Crypt.sha512Crypt(password.toByteArray(Charsets.UTF_8), normalizedSalt)
+                // The web UI hashes everything after the "$6$" prefix (salt$digest).
+                val passwordPart = crypt.removePrefix("$" + "6$")
                 val first = sha512(username + ":" + nonce + ":" + passwordPart)
                 val cnonce = makeCnonce()
                 val authKey = sha512(first + ":0:" + cnonce)
