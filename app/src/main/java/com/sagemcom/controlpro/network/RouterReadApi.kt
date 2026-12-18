@@ -7,6 +7,10 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.FormBody
+import org.apache.commons.codec.digest.Sha2Crypt
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
 data class RouterReadResult(
@@ -63,6 +67,72 @@ class RouterReadApi(
             RouterReadResult(endpoint, null, null, e.message ?: "Network error")
         }
     }
+
+
+    private fun cookieValue(name: String): String? =
+        synchronized(cookieStore) {
+            cookieStore.values.flatten().firstOrNull { it.name.equals(name, true) }?.value
+        }
+
+    private fun sha512(value: String): String =
+        MessageDigest.getInstance("SHA-512").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun makeCnonce(): String {
+        val random = SecureRandom()
+        return buildString(19) { repeat(19) { append(random.nextInt(10)) } }
+    }
+
+    suspend fun login(username: String, password: String): RouterReadResult =
+        withContext(Dispatchers.IO) {
+            if (username.isBlank() || password.isEmpty()) {
+                return@withContext RouterReadResult("/api/v1/login", null, null, "أدخل اسم المستخدم وكلمة المرور")
+            }
+            try {
+                val paramsBody = FormBody.Builder().add("login", username).build()
+                val paramsRequest = Request.Builder()
+                    .url(baseUrl.trimEnd('/') + "/api/v1/login-params")
+                    .post(paramsBody)
+                    .header("Accept", "application/json, text/plain, */*")
+                    .build()
+                val paramsResponse = client.newCall(paramsRequest).execute()
+                val paramsCode = paramsResponse.code
+                val paramsText = paramsResponse.body?.string().orEmpty()
+                paramsResponse.close()
+                if (paramsCode !in 200..299) {
+                    return@withContext RouterReadResult("/api/v1/login-params", paramsCode, paramsText.take(2000),
+                        if (paramsCode == 429) "الراوتر قيّد محاولات الدخول. انتظر قبل المحاولة التالية." else "تعذر جلب معاملات تسجيل الدخول")
+                }
+                val salt = cookieValue("salt")
+                    ?: return@withContext RouterReadResult("/api/v1/login-params", paramsCode, paramsText.take(2000), "لم تصل cookie باسم salt")
+                val nonce = cookieValue("nonce")
+                    ?: return@withContext RouterReadResult("/api/v1/login-params", paramsCode, paramsText.take(2000), "لم تصل cookie باسم nonce")
+                val crypt = Sha2Crypt.sha512Crypt(password.toByteArray(Charsets.UTF_8), salt)
+                val passwordPart = if (crypt.length >= 3) crypt.substring(3) else crypt
+                val first = sha512(username + ":" + nonce + ":" + passwordPart)
+                val cnonce = makeCnonce()
+                val authKey = sha512(first + ":0:" + cnonce)
+                val loginBody = FormBody.Builder()
+                    .add("login", username)
+                    .add("auth_key", authKey)
+                    .add("cnonce", cnonce)
+                    .build()
+                val loginRequest = Request.Builder()
+                    .url(baseUrl.trimEnd('/') + "/api/v1/login")
+                    .post(loginBody)
+                    .header("Accept", "application/json, text/plain, */*")
+                    .build()
+                client.newCall(loginRequest).execute().use { response ->
+                    val body = response.body?.string()
+                    RouterReadResult("/api/v1/login", response.code, body?.take(3000),
+                        if (response.code == 429) "الراوتر قيّد محاولات الدخول. لا تعاود المحاولة الآن."
+                        else if (response.code !in 200..299) "فشل تسجيل الدخول؛ تحقق من بيانات الحساب واستجابة الراوتر."
+                        else null)
+                }
+            } catch (e: Exception) {
+                RouterReadResult("/api/v1/login", null, null, e.message ?: "Login error")
+            }
+        }
 
     suspend fun checkAuthentication(): List<RouterReadResult> {
         return listOf(read("/api/v1/authenticated"), read("/api/v1/get_user"))
