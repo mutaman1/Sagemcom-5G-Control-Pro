@@ -60,6 +60,8 @@ private fun ControlProApp() {
     var loginPassword by remember { mutableStateOf("") }
     var loginBusy by remember { mutableStateOf(false) }
     var loginResult by remember { mutableStateOf<RouterReadResult?>(null) }
+    var dnsReading by remember { mutableStateOf(false) }
+    var dnsReadings by remember { mutableStateOf<List<RouterReadResult>>(emptyList()) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Blue, background = Bg, surface = Panel)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -70,6 +72,7 @@ private fun ControlProApp() {
                         NavItem("الرئيسية", Icons.Default.Router, page == "home") { page = "home" }
                         NavItem("الشبكة", Icons.Default.NetworkCheck, page == "network") { page = "network" }
                         NavItem("الأجهزة", Icons.Default.Devices, page == "devices") { page = "devices" }
+                        NavItem("DNS", Icons.Default.NetworkCheck, page == "dns") { page = "dns" }
                         NavItem("الإعدادات", Icons.Default.Settings, page == "settings") { page = "settings" }
                     }
                 }
@@ -105,6 +108,12 @@ private fun ControlProApp() {
                             reading = reading, readings = readings.filter { it.endpoint.contains("cellular") },
                             onRead = { scope.launch { reading = true; readings = readApi.readDashboard(); reading = false } }
                         )
+                        "dns" -> DataPage(
+                            title = "إعدادات DNS",
+                            subtitle = "قراءة إعدادات DNS العامة وIPv4 وIPv6 من الراوتر. هذه الصفحة للعرض فقط حالياً؛ تعديل الخوادم يحتاج تأكيد صيغة الكتابة وصلاحيات الحساب.",
+                            reading = dnsReading, readings = dnsReadings,
+                            onRead = { scope.launch { dnsReading = true; dnsReadings = readApi.readDns(); dnsReading = false } }
+                        )
                         "devices" -> DataPage(
                             title = "الأجهزة المتصلة",
                             subtitle = "قراءة الأجهزة التي يعرضها الراوتر. الحظر يتطلب جلسة مصادقة وصلاحية إدارة.",
@@ -137,6 +146,7 @@ private fun Header(page: String) {
     val title = when (page) {
         "network" -> "الشبكة والإشارة"
         "devices" -> "إدارة الأجهزة"
+        "dns" -> "إعدادات DNS"
         "settings" -> "الإعدادات"
         else -> "SAGEMCOM CONTROL PRO"
     }
