@@ -147,12 +147,20 @@ class RouterReadApi(
     suspend fun readDashboard(): List<RouterReadResult> {
         val endpoints = listOf(
             "/api/v1/cellular/network_type",
+            "/api/v1/cellular/interface",
+            "/api/v1/cellular/interface_5g",
+            "/api/v1/cellular/access_point",
+            "/api/v1/cellular/interface/network_mode",
+            "/api/v1/cellular/interface/network_search_mode",
             "/api/v1/cellular/interface/rssi",
             "/api/v1/cellular/interface_5g/rssi",
             "/api/v1/cellular/session",
             "/api/v1/cellular/provider",
             "/api/v1/cellular/interface/usim/status",
-            "/api/v1/hosts"
+            "/api/v1/hosts",
+            "/api/v1/hosts/arp_table",
+            "/api/v1/dhcp/leases",
+            "/api/v1/dhcp/clients"
         )
         return endpoints.map { read(it) }
     }
