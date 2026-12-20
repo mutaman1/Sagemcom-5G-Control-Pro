@@ -129,12 +129,12 @@ class RouterReadApi(
                 require(salt.matches(Regex("[./0-9A-Za-z]{1,16}"))) {
                     "قيمة salt المستلمة من الراوتر غير صالحة."
                 }
-                val normalizedSalt = "$" + "6$" + salt + "$"
+                val normalizedSalt = "\$6\$" + salt + "\$"
                 val crypt = Sha2Crypt.sha512Crypt(
                     password.toByteArray(Charsets.UTF_8),
                     normalizedSalt
                 )
-                val passwordPart = crypt.removePrefix("$" + "6$")
+                val passwordPart = crypt.removePrefix("\$6\$")
                 val first = sha512(username + ":" + nonce + ":" + passwordPart)
                 val cnonce = makeCnonce()
                 val authKey = sha512(first + ":0:" + cnonce)
