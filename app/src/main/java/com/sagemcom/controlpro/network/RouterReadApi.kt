@@ -210,7 +210,14 @@ class RouterReadApi(
             "/api/v1/cellular/provider",
             "/api/v1/cellular/interface/usim/status"
         )
-        return confirmedEndpoints.map { read(it) }
+        return confirmedEndpoints.map { read(it) } + listOf(
+            RouterReadResult(
+                "/api/v1/hosts (غير مؤكد)",
+                null,
+                null,
+                "مسار قراءة الأجهزة غير مؤكد لهذا الإصدار؛ لم يتم إرسال أي طلب."
+            )
+        )
     }
 
     fun clearSession() {
